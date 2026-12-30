@@ -1,0 +1,38 @@
+name: Gerar APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir o zip
+        working-directory: .
+        run: unzip -o CONECTA*.zip -d app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm install
+      - run: npx cap add android
+      - run: npx cap sync android
+      - name: Permissoes e icone
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n<uses-permission android:name="android.permission.RECORD_AUDIO" />\n<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n<application android:usesCleartextTraffic="true"|' $M
+          R=android/app/src/main/res
+          if [ -f www/assets/icon.png ]; then
+            rm -rf $R/mipmap-anydpi-v26
+            for d in $R/mipmap-*; do cp www/assets/icon.png $d/ic_launcher.png; cp www/assets/icon.png $d/ic_launcher_round.png; done
+          fi
+      - run: ./gradlew assembleDebug
+        working-directory: app/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conecta-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
